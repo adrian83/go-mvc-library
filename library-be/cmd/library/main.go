@@ -106,11 +106,11 @@ func main() {
 
 	routerLogger := NewLogger()
 	defer checkLoggerSync(routerLogger)
-	router := web.NewRouter(routes, &cfg.StaticsPath, routerLogger.Sugar())
+	web.InitRoutes(routes, &cfg.StaticsPath, routerLogger.Sugar())
 
 	serverLogger := NewLogger()
 	defer checkLoggerSync(serverLogger)
-	server := web.NewServer(cfg.ServerHost, cfg.ServerPort, router, serverLogger.Sugar())
+	server := web.NewServer(cfg.ServerHost, cfg.ServerPort, serverLogger.Sugar())
 
 	server.Start()
 	server.Wait()

@@ -6,7 +6,6 @@ import (
 
 	"github.com/adrian83/library/pkg/api"
 	"github.com/adrian83/library/pkg/book"
-	"github.com/gorilla/mux"
 )
 
 const (
@@ -38,7 +37,7 @@ func HandleGetting(bookGetter bookGetter, logger api.Logger) func(http.ResponseW
 		ctx, cancel := context.WithTimeout(context.Background(), api.RequestTimeout)
 		defer cancel()
 
-		bookID := mux.Vars(r)[bookIDParam]
+		bookID := r.PathValue(bookIDParam)
 
 		findBookQuery := book.NewFindBookQuery(bookID)
 
@@ -62,7 +61,7 @@ func HandleDeleting(bookDeleter bookDeleter, logger api.Logger) func(http.Respon
 		ctx, cancel := context.WithTimeout(context.Background(), api.RequestTimeout)
 		defer cancel()
 
-		bookID := mux.Vars(r)[bookIDParam]
+		bookID := r.PathValue(bookIDParam)
 
 		logger.Infof("delete book by id request, id: %s", bookID)
 
@@ -113,7 +112,7 @@ func HandleUpdating(bookUpdater bookUpdater, logger api.Logger) func(http.Respon
 		ctx, cancel := context.WithTimeout(context.Background(), api.RequestTimeout)
 		defer cancel()
 
-		bookID := mux.Vars(r)[bookIDParam]
+		bookID := r.PathValue(bookIDParam)
 
 		var updateBook UpdateBook
 		if err := api.UnmarshalAndValidate(r.Body, &updateBook); err != nil {

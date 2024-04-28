@@ -6,8 +6,6 @@ import (
 
 	"github.com/adrian83/library/pkg/api"
 	"github.com/adrian83/library/pkg/author"
-
-	"github.com/gorilla/mux"
 )
 
 const (
@@ -64,7 +62,7 @@ func HandleGetting(authorGetter authorGetter, logger api.Logger) func(http.Respo
 
 		//logger.Infof("get author request: %v", r)
 
-		authorID := mux.Vars(r)[authorIDParam]
+		authorID := r.PathValue(authorIDParam)
 		findAuthorQuery := author.NewFindAuthorQuery(authorID)
 		athr, err := authorGetter.Find(ctx, findAuthorQuery)
 		if err != nil {
@@ -86,7 +84,7 @@ func HandleUpdating(authorUpdater authorUpdater, logger api.Logger) func(http.Re
 
 		//logger.Infof("update author request: %v", r)
 
-		authorID := mux.Vars(r)[authorIDParam]
+		authorID := r.PathValue(authorIDParam)
 		var updateAuthor UpdateAuthor
 		if err := api.UnmarshalAndValidate(r.Body, &updateAuthor); err != nil {
 			api.HandleError(err, w, logger)
@@ -113,7 +111,7 @@ func HandleDeleting(authorDeleter authorDeleter, logger api.Logger) func(http.Re
 
 		//logger.Infof("delete author request: %v", r)
 
-		authorID := mux.Vars(r)[authorIDParam]
+		authorID := r.PathValue(authorIDParam)
 		deleteAuthorCommand := author.NewDeleteAuthorCommand(authorID)
 		if err := authorDeleter.Delete(ctx, deleteAuthorCommand); err != nil {
 			api.HandleError(err, w, logger)

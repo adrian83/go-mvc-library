@@ -8,16 +8,19 @@ import (
 	"strconv"
 	"syscall"
 	"time"
-
-	"github.com/gorilla/handlers"
-	"github.com/gorilla/mux"
 )
 
-var allowedHeaders = handlers.AllowedHeaders([]string{"X-Requested-With", "Content-Type", "Authorization"})
-var allowedMethods = handlers.AllowedMethods([]string{"GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"})
-var allowedOrigins = handlers.AllowedOrigins([]string{"*"})
+var corsHeaders = map[string]string{
+	"Access-Control-Allow-Headers": "Content-Type, Authorization",
+	"Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, HEAD, OPTIONS",
+	"Access-Control-Allow-Origin":  "*",
+}
 
 type HandlerFunc = func(http.ResponseWriter, *http.Request)
+
+func OKHandledFunct(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusOK)
+}
 
 type Route struct {
 	Path    string
@@ -33,6 +36,15 @@ func NewRoute(path string, handler HandlerFunc, methods ...string) *Route {
 	}
 }
 
+func CORSWrapper(handler HandlerFunc) HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		for name, value := range corsHeaders {
+			w.Header().Set(name, value)
+		}
+		handler(w, r)
+	}
+}
+
 type Routes = []*Route
 
 func NewRoutes(routes ...*Route) Routes {
@@ -44,31 +56,25 @@ type logger interface {
 	Fatalf(string, ...interface{})
 }
 
-type Router struct {
-	handler http.Handler
-	logger  logger
-}
+func InitRoutes(routes Routes, staticsPath *string, logger logger) {
 
-func NewRouter(routes Routes, staticsPath *string, logger logger) *Router {
-	muxRouter := mux.NewRouter()
-
+	var paths = map[string]bool{}
 	for _, route := range routes {
-		logger.Infof("Registering handler for path: %v and methods: %v", route.Path, route.Methods)
-		muxRouter.HandleFunc(route.Path, route.Handler).Methods(route.Methods...)
+		for _, method := range route.Methods {
+			logger.Infof("Registering handler for path: %v and method: %v", route.Path, method)
+			http.HandleFunc(method+" "+route.Path, CORSWrapper(route.Handler))
+		}
+		paths[route.Path] = true
+	}
+
+	for path := range paths {
+		logger.Infof("Registering handler for path: %v and method: %v", path, http.MethodOptions)
+		http.HandleFunc(http.MethodOptions+" "+path, CORSWrapper(OKHandledFunct))
 	}
 
 	if staticsPath != nil {
 		logger.Infof("Static files path: %v", *staticsPath)
-		muxRouter.PathPrefix("").Handler(http.StripPrefix("", http.FileServer(http.Dir(*staticsPath))))
-	}
-
-	http.Handle("/", muxRouter)
-
-	handler := handlers.CORS(allowedHeaders, allowedMethods, allowedOrigins)(muxRouter)
-
-	return &Router{
-		handler: handler,
-		logger:  logger,
+		http.Handle("/", http.FileServer(http.Dir(*staticsPath)))
 	}
 }
 
@@ -78,7 +84,7 @@ type Server struct {
 	logger logger
 }
 
-func NewServer(host string, port int, router *Router, logger logger) *Server {
+func NewServer(host string, port int, logger logger) *Server {
 	sigint := make(chan os.Signal, 1)
 	signal.Notify(sigint, os.Interrupt)
 	signal.Notify(sigint, syscall.SIGTERM)
@@ -86,8 +92,7 @@ func NewServer(host string, port int, router *Router, logger logger) *Server {
 	serverAddress := host + ":" + strconv.Itoa(port)
 
 	server := &http.Server{
-		Addr:    serverAddress,
-		Handler: router.handler,
+		Addr: serverAddress,
 	}
 
 	return &Server{
